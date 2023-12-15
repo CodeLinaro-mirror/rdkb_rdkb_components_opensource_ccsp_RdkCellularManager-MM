@@ -41,6 +41,13 @@ cellularmanager_DEPENDENCIES= \
     ${top_builddir}/source/TR-181/middle_layer_src/libcellularmanager_middle_layer_src.la
 
 cellularmanager_CFLAGS = $(SYSTEMD_CFLAGS) $(NONROOT_CFLAGS)
-cellularmanager_SOURCES = cellularmgr_sm.c cellularmgr_cellular_apis.c cellularmgr_cellular_internal.c cellularmgr_ssp_action.c cellularmgr_ssp_internal.h cellularmgr_main.c cellularmgr_messagebus_interface.c cellular_hal_utils.c cellular_hal_qmi_apis.c cellular_hal.c cellularmgr_bus_utils.c dm_pack_datamodel.c cellular_hal_mm_apis.c
+cellularmanager_SOURCES = cellularmgr_sm.c cellularmgr_cellular_apis.c cellularmgr_cellular_internal.c cellularmgr_ssp_action.c cellularmgr_ssp_internal.h cellularmgr_main.c cellularmgr_messagebus_interface.c cellular_hal_utils.c cellular_hal.c cellularmgr_bus_utils.c dm_pack_datamodel.c
+if HYBRID_SUPPORT
+cellularmanager_SOURCES += cellular_hal_device_abstraction.c cellular_hal_device_manager.c cellular_hal_rndis_apis.c cellular_hal_modem_apis.c
+cellularmanager_CFLAGS += -DHYBRID_SUPPORT
+else
+cellularmanager_SOURCES += cellular_hal_qmi_apis.c cellular_hal_mm_apis.c
+cellularmanager_CFLAGS += -DMM_SUPPORT
+endif
 cellularmanager_LDFLAGS = -lccsp_common -ldl $(SYSTEMD_LDFLAGS) -lrdkloggers -lsyscfg -lnanomsg -lsysevent -lwebconfig_framework -lsecure_wrapper -lmsgpackc -lcurl -ltrower-base64
 cellularmanager_LDADD =  $(cellularmanager_DEPENDENCIES)

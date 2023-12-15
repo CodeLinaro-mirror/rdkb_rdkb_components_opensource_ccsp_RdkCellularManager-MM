@@ -52,6 +52,13 @@ Cellular_SetParamBoolValue
     );
 
 BOOL
+Cellular_SetParamUlongValue
+    (
+        ANSC_HANDLE                 hInsContext,
+        char*                       ParamName,
+        ULONG                       uValue
+    );
+BOOL
 Cellular_GetParamUlongValue
     (
         ANSC_HANDLE                 hInsContext,

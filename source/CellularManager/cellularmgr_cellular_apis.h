@@ -207,6 +207,7 @@ _CELLULAR_INTERFACE_SERVING_INFO
    INT                                    Rsrp;
    INT                                    Rsrq;
    INT                                    Trx;
+   CELLULAR_RADIO_ENV_CONDITIONS          RadioEnvConditions;
 }
 CELLULAR_INTERFACE_SERVING_INFO,  *PCELLULAR_INTERFACE_SERVING_INFO;
 
@@ -331,7 +332,9 @@ _CELLULAR_INTERFACE_INFO
     CHAR                                        Name[64];
     ULONG                                       LastChange;
     CHAR                                        LowerLayers[1024];
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
     BOOLEAN                                     Upstream;
+#endif
     CELLULAR_INTERFACE_REGISTERED_SERVICE_TYPE  X_RDK_RegisteredService;
     BOOLEAN                                     X_RDK_PhyConnectedStatus;
     BOOLEAN                                     X_RDK_LinkAvailableStatus;
@@ -353,10 +356,21 @@ _CELLULAR_INTERFACE_INFO
     CELLULAR_RADIO_ENV_CONDITIONS               RadioEnvConditions;
 }
 CELLULAR_INTERFACE_INFO,  *PCELLULAR_INTERFACE_INFO;
+typedef  struct
+_MODEM_INTERFACE_INFO
+{
+    CHAR                                        Name[64];
+    CHAR                                        Gateway[64];
+    CHAR                                        IPv4Address[64];
+    CHAR                                        SubnetMask[64];
+}
+MODEM_INTERFACE_INFO,  *PMODEM_INTERFACE_INFO;
 
 typedef  struct
 _CELLULAR_DML_INFO                                              
 {
+    CELLULAR_RDK_DEVICETYPE                X_RDK_DeviceType;
+    MODEM_INTERFACE_INFO                   ModemInterfaceInfo;
     BOOLEAN                                X_RDK_Enable;
     CELLULAR_RDK_STATUS                    X_RDK_Status;
     CHAR                                   X_RDK_Model[20];
@@ -391,9 +405,10 @@ DmlCellularInitialize
     (
         ANSC_HANDLE     hDml
     );
-
+ANSC_STATUS DmlCellularResetDefaults(); // This route to be used only for resetting the DML to defaults
 int CellularMgrUpdateLinkStatus ( char *wan_ifname, char *status );
-
+int CellularMgrUpdateIfname ( char *wan_ifname, char *pCellularIfName );
+int CellularMgrUpdateIpSource ( char *wan_ifname, char *pIpSource );
 int CellularMgrGetLTEIfaceIndex ( char *wan_ifname );
 
 int CellularMgrUpdatePhyStatus ( char *wan_ifname, CellularDeviceOpenStatus_t device_open_status );
@@ -453,7 +468,13 @@ int CellularMgr_SetModemPreferredRadioTechnology( char *pPreferredRAT );
 int CellularMgr_GetModemCurrentRadioTechnology( char *pCurrentRAT );
 
 void CellularMgr_FactoryReset(void);
+int CellularMgr_GetSupportedAccessTechnologies(char *pSupportedAccessTechnologies);
 
+int CellularMgr_GetPreferedAccessTechnologies(char *pPreferedAccessTechnologies);
+
+int CellularMgr_GetCurrentAccessTechnology(char *pCurrentAccessTechnology);
+
+CELLULAR_RDK_DEVICETYPE CellularMgr_GetModemDeviceType();
 int CellularMgr_GetServingInfo( CELLULAR_INTERFACE_SERVING_INFO *pstServingInfo );
 
 int CellularMgr_GetDeviceInfo( PCELLULAR_DML_INFO pstDeviceInfo );

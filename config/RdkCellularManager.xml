@@ -31,6 +31,7 @@
                 <func_GetParamBoolValue>Cellular_GetParamBoolValue</func_GetParamBoolValue>
                 <func_SetParamBoolValue>Cellular_SetParamBoolValue</func_SetParamBoolValue>
                 <func_GetParamUlongValue>Cellular_GetParamUlongValue</func_GetParamUlongValue>
+                <func_SetParamUlongValue>Cellular_SetParamUlongValue</func_SetParamUlongValue>
                 <func_GetParamStringValue>Cellular_GetParamStringValue</func_GetParamStringValue>
 		<func_SetParamStringValue>Cellular_SetParamStringValue</func_SetParamStringValue>
                 <func_Validate>Cellular_Validate</func_Validate>
@@ -49,6 +50,12 @@
                     <name>X_RDK_Status</name>
                     <type>string: DOWN(1),DEACTIVATED(2),DEREGISTERED(3),REGISTERED(4),CONNECTED(5)</type>
                     <syntax>uint32/mapped</syntax>
+	        </parameter>
+	        <parameter>
+                    <name>X_RDK_DeviceType</name>
+                    <type>string: UNKNOWN(1), SOCMODEM(2),USBMODEM(3),USBRNDIS(4),ODU(5)</type>
+                    <syntax>uint32/mapped</syntax>
+                    <writable>true</writable>
                 </parameter>
                 <parameter>
                     <name>X_RDK_Model</name>
@@ -183,13 +190,15 @@
                                 <type>string(1024)</type>
                                 <syntax>string</syntax>
                                 <writable>true</writable>
-                            </parameter>
+			</parameter>
+<?ifndef WAN_MANAGER_UNIFICATION_ENABLED?>
                             <parameter>
                                 <name>Upstream</name>
                                 <type>boolean</type>
                                 <syntax>bool</syntax>
                                 <writable>true</writable>
-                            </parameter>
+			</parameter>
+<?endif?>
                             <parameter>
                                 <name>X_RDK_RegisteredService</name>
                                 <type>string: NONE(0),PS(1),CS(2),PS-CS(3)</type>

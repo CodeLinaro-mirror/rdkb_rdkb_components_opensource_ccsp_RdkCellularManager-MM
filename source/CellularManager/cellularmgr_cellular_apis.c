@@ -65,6 +65,9 @@
 #if RBUS_BUILD_FLAG_ENABLE
 #include "cellularmgr_rbus_events.h"
 #endif
+#ifdef HYBRID_SUPPORT
+static PCELLULAR_DML_INFO             g_pstDmlCellular =  NULL;
+#endif
 /**********************************************************************
                 STRUCTURE AND CONSTANT DEFINITIONS
 **********************************************************************/
@@ -298,6 +301,102 @@ static int CellularMgr_InitializeContextDefaultProfile( CellularContextInitInput
     return retPsmGet;
 }
 
+ANSC_STATUS DmlCellularResetDefaults()
+{
+    PCELLULAR_DML_INFO             pstDmlCellular =  NULL;
+    INT                            iLoopCount;
+    PCELLULAR_INTERFACE_INFO       pstTempInerfaceInfo = NULL;
+    BOOLEAN                        bEnable = TRUE;
+
+
+#ifdef HYBRID_SUPPORT
+    // Initialize with the global pointer
+    pstDmlCellular = g_pstDmlCellular;
+    //Take copy of X_RDK_Enable to restore the value
+    bEnable = g_pstDmlCellular->X_RDK_Enable;
+#endif
+    // Take a copy of the interface info pointer, before clearing the memory
+    pstTempInerfaceInfo = pstDmlCellular->pstInterfaceInfo;
+    // Clear the complete DML
+    AnscZeroMemory(pstDmlCellular, sizeof(CELLULAR_DML_INFO));
+
+    /*
+     * Initialize Interface DML
+    */
+    pstDmlCellular->X_RDK_Enable                 = bEnable;
+    pstDmlCellular->X_RDK_Status                 = RDK_STATUS_DOWN;
+    pstDmlCellular->X_RDK_DeviceType             = RDK_DEVICETYPE_UNKNOWN; // This parameter will be updated by the device manager
+    pstDmlCellular->X_RDK_ControlInterfaceStatus = CONTROL_STATUS_CLOSED;
+    pstDmlCellular->X_RDK_DataInterfaceLink      = DATA_INTERFACE_LINK_RAW_IP;
+
+    pstDmlCellular->ulInterfaceNoEntries        = 1;
+    // restore the backed up copy here.
+    pstDmlCellular->pstInterfaceInfo = pstTempInerfaceInfo;
+
+    for( iLoopCount = 0; iLoopCount < pstDmlCellular->ulInterfaceNoEntries; iLoopCount++ )
+    {
+        PCELLULAR_INTERFACE_INFO   pstInterfaceInfo = &(pstDmlCellular->pstInterfaceInfo[iLoopCount]);
+	PCELLULAR_INTERFACE_CONTEXTPROFILE_INFO pstContextProfileInfo = NULL;
+
+        //Take copy of pstContextProfileInfo to restore the value
+	if ( pstInterfaceInfo->pstContextProfileInfo)
+	{
+	    pstContextProfileInfo = pstInterfaceInfo->pstContextProfileInfo;
+	}
+
+	// clear the interface info structure
+    	AnscZeroMemory(pstInterfaceInfo , sizeof(CELLULAR_INTERFACE_INFO));
+
+        pstInterfaceInfo->Enable              = TRUE;
+        pstInterfaceInfo->Status              = IF_DOWN;
+        pstInterfaceInfo->X_RDK_RegisteredService = REGISTERED_SERVICE_NONE;
+        pstInterfaceInfo->stServingInfo.RadioEnvConditions     = RADIO_ENV_CONDITION_UNAVAILABLE;
+
+        pstInterfaceInfo->stPlmnAccessInfo.RoamingStatus  = ROAMING_STATUS_HOME;
+        pstInterfaceInfo->stPlmnAccessInfo.ulAvailableNetworkNoOfEntries  = 0;
+
+        //Below information ready once Modem Opened
+        pstInterfaceInfo->ulNeighbourNoOfEntries = 0;
+
+        //Static Context
+        pstInterfaceInfo->ulContextProfileNoOfEntries = 1;
+
+        if (pstContextProfileInfo == NULL )
+
+        {
+            pstInterfaceInfo->pstContextProfileInfo = (PCELLULAR_INTERFACE_CONTEXTPROFILE_INFO)AnscAllocateMemory(sizeof(CELLULAR_INTERFACE_CONTEXTPROFILE_INFO) * pstInterfaceInfo->ulContextProfileNoOfEntries);
+	    if ( pstInterfaceInfo->pstContextProfileInfo == NULL )
+	    {
+            	return  ANSC_STATUS_FAILURE;
+	    }
+        }
+	else
+	{
+	    // restore backed up value.
+	    pstInterfaceInfo->pstContextProfileInfo = pstContextProfileInfo;
+	}
+
+        memset(pstInterfaceInfo->pstContextProfileInfo, 0, sizeof(CELLULAR_INTERFACE_CONTEXTPROFILE_INFO));
+    }
+
+    /*
+     * Initialize UICC slot DML and needs to be build once Modem opened
+    */
+    pstDmlCellular->ulUICCNoOfEntries = 0;
+
+    /*
+     * Initialize EUICC slot DML and needs to be build once Modem opened
+    */
+    pstDmlCellular->stEUICCSlotInfo.ulMNOProfileNoOfEntries = 0;
+
+    /*
+     * Initialize AccessPoint DML and needs to be build once Modem opened
+    */
+    pstDmlCellular->ulAccessPointNoOfEntries = 0;
+
+	return ANSC_STATUS_SUCCESS;
+}
+
 ANSC_STATUS DmlCellularInitialize ( ANSC_HANDLE  hDml )
 {
     ANSC_STATUS                    returnStatus   =  ANSC_STATUS_SUCCESS;
@@ -325,7 +424,9 @@ ANSC_STATUS DmlCellularInitialize ( ANSC_HANDLE  hDml )
     }
 
     AnscZeroMemory(pstDmlCellular, sizeof(CELLULAR_DML_INFO));
-
+#ifdef HYBRID_SUPPORT
+    g_pstDmlCellular = pstDmlCellular;
+#endif
     /*
      * Initialize Interface DML
     */
@@ -431,14 +532,41 @@ ANSC_STATUS DmlCellularInitialize ( ANSC_HANDLE  hDml )
     
     return returnStatus;
 }
+#ifdef HYBRID_SUPPORT
+typedef struct _interfaceIndexEntry {
+    unsigned int index;
+    char interfaceName[16];
+}interfaceIndexEntry;
 
+interfaceIndexEntry interfaceArray[16];
+unsigned int interfaceArraySize = 0;
+
+int FindInList(char *wan_ifname) 
+{  
+    int i = 0;
+    for (i = 0; i < interfaceArraySize; i++)
+    {
+        if (AnscEqualString(interfaceArray[i].interfaceName, wan_ifname, TRUE))
+           return interfaceArray[i].index;
+    }	 
+
+    return 0xFF;
+}
+#endif
 int CellularMgrGetLTEIfaceIndex ( char *wan_ifname )
 {
     unsigned int totalNoOfIface = 0;
     char paramName[256];
     char paramValue[256];
     unsigned int index = 0;
-
+#ifdef HYBRID_SUPPORT
+    index = FindInList(wan_ifname);
+    if (0xFF != index) {
+        CcspTraceInfo(("%s %d - Found %s in previously searched entries at index %d \n", __FUNCTION__, __LINE__, wan_ifname, index));
+        return index;
+    }
+    index = 0;
+#endif
     memset ( paramValue, 0, sizeof(paramValue) );
 
     if ( (CellularMgr_RdkBus_GetParamValue( WAN_COMPONENT_NAME, WAN_DBUS_PATH, DML_NO_OF_INTERFACE_ENTRIES, paramValue ) != RETURN_OK)
@@ -465,6 +593,11 @@ int CellularMgrGetLTEIfaceIndex ( char *wan_ifname )
 
         if ( strncmp (paramValue, wan_ifname, strlen(wan_ifname)) == 0 )
         {
+#ifdef HYBRID_SUPPORT
+            AnscCopyString(interfaceArray[interfaceArraySize].interfaceName, wan_ifname);
+            interfaceArray[interfaceArraySize].index = index + 1;
+            interfaceArraySize++;
+#endif
             return index + 1;
         }
     }
@@ -528,6 +661,83 @@ int CellularMgrUpdatePhyStatus ( char *wan_ifname, CellularDeviceOpenStatus_t de
     return RETURN_OK;
 }
 
+int CellularMgrUpdateIfname ( char *wan_ifname, char *pCellularIfName )
+{
+    int index = -1;
+    char paramName[256];
+    char paramValue[256];
+
+    if (NULL == wan_ifname)
+    {
+        return RETURN_ERROR;
+    }
+
+
+    index = CellularMgrGetLTEIfaceIndex(wan_ifname);
+
+    if( -1 == index )
+    {
+        return RETURN_ERROR;
+    }
+
+    memset( paramName, 0, sizeof(paramName) );
+    memset( paramValue, 0, sizeof(paramValue) );
+
+    snprintf( paramName, sizeof(paramName), DML_IFTABLE_IFACE_WAN_NAME, index);
+    snprintf( paramValue, sizeof(paramValue) - 1, pCellularIfName);
+
+    if ( CellularMgr_RdkBus_SetParamValue( WAN_COMPONENT_NAME, WAN_DBUS_PATH, paramName, paramValue, ccsp_string, true) != RETURN_OK )
+    {
+        CcspTraceError(("%s %d - Unable to set %s value.\n", __FUNCTION__, __LINE__, DML_IFTABLE_IFACE_WAN_NAME));
+        return RETURN_ERROR;
+    }
+    return RETURN_OK;
+}
+
+int CellularMgrUpdateIpSource ( char *wan_ifname, char *pIpSource )
+{
+    int index = -1;
+    char paramName[256];
+    char paramValue[256];
+
+    if ((NULL == wan_ifname) || (NULL == pIpSource))
+    {
+        return RETURN_ERROR;
+    }
+
+    index = CellularMgrGetLTEIfaceIndex(wan_ifname);
+
+    if( -1 == index )
+    {
+        return RETURN_ERROR;
+    }
+
+    memset( paramName, 0, sizeof(paramName) );
+    memset( paramValue, 0, sizeof(paramValue) );
+
+    snprintf( paramName, sizeof(paramName), DML_IFTABLE_IFACE_IPV4_SOURCE, index);
+    snprintf( paramValue, sizeof(paramValue) - 1, pIpSource);
+
+    if ( CellularMgr_RdkBus_SetParamValue( WAN_COMPONENT_NAME, WAN_DBUS_PATH, paramName, paramValue, ccsp_string, true) != RETURN_OK )
+    {
+        CcspTraceError(("%s %d - Unable to set %s value.\n", __FUNCTION__, __LINE__, DML_IFTABLE_IFACE_LINK_STATUS));
+        return RETURN_ERROR;
+    }
+
+    memset( paramName, 0, sizeof(paramName) );
+    memset( paramValue, 0, sizeof(paramValue) );
+
+    snprintf( paramName, sizeof(paramName), DML_IFTABLE_IFACE_IPV6_SOURCE, index);
+    snprintf( paramValue, sizeof(paramValue) - 1, pIpSource);
+
+    if ( CellularMgr_RdkBus_SetParamValue( WAN_COMPONENT_NAME, WAN_DBUS_PATH, paramName, paramValue, ccsp_string, true) != RETURN_OK )
+    {
+        CcspTraceError(("%s %d - Unable to set %s value.\n", __FUNCTION__, __LINE__, DML_IFTABLE_IFACE_LINK_STATUS));
+        return RETURN_ERROR;
+    }
+    return RETURN_OK;
+}
+
 int CellularMgrUpdateLinkStatus ( char *wan_ifname, char *status )
 {
     int index = -1;
@@ -540,7 +750,7 @@ int CellularMgrUpdateLinkStatus ( char *wan_ifname, char *status )
     {
         return RETURN_ERROR;
     }
-
+#ifndef HYBRID_SUPPORT
     memset( paramName, 0, sizeof(paramName) );
     memset( paramValue, 0, sizeof(paramValue) );
 
@@ -552,7 +762,7 @@ int CellularMgrUpdateLinkStatus ( char *wan_ifname, char *status )
         CcspTraceError(("%s %d - Unable to set %s value.\n", __FUNCTION__, __LINE__, DML_IFTABLE_IFACE_WAN_NAME));
         return RETURN_ERROR;
     }
-    
+#endif
     memset( paramName, 0, sizeof(paramName) );
     memset( paramValue, 0, sizeof(paramValue) );
 
@@ -1391,8 +1601,29 @@ int CellularMgr_GetDeviceInfo( PCELLULAR_DML_INFO pstDeviceInfo )
 
     return RETURN_OK;
 }
+int CellularMgr_GetSupportedAccessTechnologies(char *pSupportedAccessTechnologies)
+{
+    return( cellular_hal_get_supported_access_technologies( pSupportedAccessTechnologies ) );
+}
 
+int CellularMgr_GetPreferedAccessTechnologies(char *pPreferedAccessTechnologies)
+{
+    return( cellular_hal_get_prefered_access_technologies( pPreferedAccessTechnologies ) );
+}
+
+int CellularMgr_GetCurrentAccessTechnology(char *pCurrentAccessTechnology)
+{
+    return( cellular_hal_get_current_access_technology( pCurrentAccessTechnology ) );
+}
 int CellularMgr_GetDataInterface(char *pDataInterface)
 {
     return( cellular_hal_get_data_interface( pDataInterface ) );
+}
+CELLULAR_RDK_DEVICETYPE CellularMgr_GetModemDeviceType()
+{
+    return cellular_hal_get_modem_device_type();
+}
+int CellularMgr_SetDeviceType(PCELLULAR_DML_INFO pstDeviceInfo)
+{
+    return cellular_hal_set_modem_device_type(pstDeviceInfo->X_RDK_DeviceType, (void *)&pstDeviceInfo->ModemInterfaceInfo);
 }

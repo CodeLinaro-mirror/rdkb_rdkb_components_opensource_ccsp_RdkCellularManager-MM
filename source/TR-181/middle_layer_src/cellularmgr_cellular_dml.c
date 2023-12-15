@@ -167,6 +167,30 @@ Cellular_SetParamBoolValue
     return FALSE;
 }
 
+BOOL
+Cellular_SetParamUlongValue
+(
+    ANSC_HANDLE                 hInsContext,
+    char*                       ParamName,
+    ULONG                       uValue
+)
+{
+    PCELLULARMGR_CELLULAR_DATA  pMyObject      =  (PCELLULARMGR_CELLULAR_DATA) g_pBEManager->hCellular;
+    PCELLULAR_DML_INFO          pstDmlCellular =  (PCELLULAR_DML_INFO) pMyObject->pstDmlCellular;
+#ifdef HYBRID_SUPPORT
+    if( AnscEqualString(ParamName, "X_RDK_DeviceType", TRUE))
+    {
+        pstDmlCellular->X_RDK_DeviceType = uValue;
+        // Status of the DeviceType is updated, so call HAL and update the device
+        CellularMgr_SetDeviceType(pstDmlCellular);
+        return TRUE;
+    }
+#endif
+
+    /* CcspTraceWarning(("Unsupported parameter '%s'\n", ParamName)); */
+    return FALSE;
+}
+
 /**********************************************************************  
 
     caller:     owner of this object 
@@ -196,7 +220,7 @@ Cellular_SetParamBoolValue
 
     return:     TRUE if succeeded.
 
-**********************************************************************/
+*********************************************************************/
 BOOL
 Cellular_GetParamUlongValue
     (
@@ -215,7 +239,14 @@ Cellular_GetParamUlongValue
         *puLong = pstDmlCellular->X_RDK_Status;
         return TRUE;
     }
-
+#ifdef HYBRID_SUPPORT
+    if( AnscEqualString(ParamName, "X_RDK_DeviceType", TRUE))
+    {
+        pstDmlCellular->X_RDK_DeviceType = CellularMgr_GetModemDeviceType();
+        *puLong = pstDmlCellular->X_RDK_DeviceType;
+        return TRUE;
+    }
+#endif
     if( AnscEqualString(ParamName, "X_RDK_ControlInterfaceStatus", TRUE))   
     {
         pstDmlCellular->X_RDK_ControlInterfaceStatus = CellularMgr_GetModemControlInterfaceStatus( );
@@ -810,12 +841,13 @@ Cellular_Interface_GetParamBoolValue
         *pBool = pstInterfaceInfo->Enable;
         return TRUE;
     }
-
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
     if( AnscEqualString(ParamName, "Upstream", TRUE) )
     {
         *pBool = pstInterfaceInfo->Upstream;
         return TRUE;
     }
+#endif
 
     if( AnscEqualString(ParamName, "X_RDK_PhyConnectedStatus", TRUE))   
     {
@@ -909,12 +941,13 @@ Cellular_Interface_SetParamBoolValue
         pstInterfaceInfo->Enable = bValue;
         return TRUE;
     }
-
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
     if( AnscEqualString(ParamName, "Upstream", TRUE))
     {
         pstInterfaceInfo->Upstream = bValue;
         return TRUE;
     }
+#endif
 
     /* CcspTraceWarning(("Unsupported parameter '%s'\n", ParamName)); */
     return FALSE;

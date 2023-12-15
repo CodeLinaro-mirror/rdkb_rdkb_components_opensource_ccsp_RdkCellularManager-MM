@@ -53,6 +53,7 @@ AC_ARG_ENABLE([gtestapp],
              ],
              [echo "Gtestapp is disabled"])
 AM_CONDITIONAL([WITH_GTEST_SUPPORT], [test x$GTEST_SUPPORT_ENABLED = xtrue])
+AM_CONDITIONAL([HYBRID_SUPPORT], [test x$IS_HYBRID_SUPPORT = xtrue])
 
 # Checks for programs.
 AC_PROG_CC

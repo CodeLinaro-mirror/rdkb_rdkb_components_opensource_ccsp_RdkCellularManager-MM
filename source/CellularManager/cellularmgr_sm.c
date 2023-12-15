@@ -273,6 +273,7 @@ int CellularMgrIPReadyCBForSM( CellularIPStruct *pstIPStruct, CellularDeviceIPRe
 {   
     char str_value[32];
     char dns_buf[256] = {0};
+    char *pIpSource = NULL;
     if( NULL == pstIPStruct )
     {
         CcspTraceInfo(("%s - IP Information not available\n", __FUNCTION__));
@@ -353,16 +354,52 @@ int CellularMgrIPReadyCBForSM( CellularIPStruct *pstIPStruct, CellularDeviceIPRe
             sysevent_set(sysevent_fd, sysevent_token,SYSEVENT_CM_WAN_V6_MTU,str_value, 0);
             sysevent_set(sysevent_fd, sysevent_token,SYSEVENT_CM_WAN_V6_IPADDR, pstIPStruct->IPAddress, 0);
 	}
-
+      }
+#ifdef HYBRID_SUPPORT
+    CellularMgrUpdateIfname ( gpstCellularPolicyCtrl->acWANIfName, pstIPStruct->WANIFName );
+    CcspTraceInfo(("%s - Updating Physical Status for '%s' device '%s' interface, Status[%d]\n", __FUNCTION__, gpstCellularPolicyCtrl->acDeviceName, gpstCellularPolicyCtrl->acWANIfName, gpstCellularPolicyCtrl->enDeviceOpenStatus ));
+#if defined(WAN_MANAGER_UNIFICATION_ENABLED)
+    if (strlen(pstIPStruct->IPAddress) > 0)
+    {
+        pIpSource = DML_PARAM_VALUE_IPSOURCE_STATIC;
     }
+    else
+    {
+        pIpSource = DML_PARAM_VALUE_IPSOURCE_DHCP;
+    }
+    CellularMgrUpdateIpSource ( gpstCellularPolicyCtrl->acWANIfName, pIpSource);
+#endif
 
+    if ( CellularMgrUpdatePhyStatus (gpstCellularPolicyCtrl->acWANIfName, gpstCellularPolicyCtrl->enDeviceOpenStatus) != RETURN_OK )
+    {
+        CcspTraceError(("%s - Failed to set Interface Phy status\n", __FUNCTION__));
+        return RETURN_ERROR;
+    }
+    sleep(1);
+    CcspTraceInfo(("%s - Updating link status to UP for this '%s' interface phy.ifname %s \n", __FUNCTION__, gpstCellularPolicyCtrl->acWANIfName,pstIPStruct->WANIFName));
+    if ( CellularMgrUpdateLinkStatus (gpstCellularPolicyCtrl->acWANIfName, UP_STR) != RETURN_OK)
+    {
+        CcspTraceInfo(("%s %d: Failed to set LinkStatus in Interface table\n", __FUNCTION__, __LINE__));
+    }
+#endif
     //Need to inform all ip details to WAN manager
     if ( CellularMgr_Util_SendIPToWanMgr( pstIPStruct ) != RETURN_OK ) 
     {
         CcspTraceError(("%s - Failed to send IP info to WanManager \n", __FUNCTION__));
         return RETURN_ERROR;
     }
-
+#ifdef HYBRID_SUPPORT
+    if (ip_ready_status == DEVICE_NETWORK_IP_READY)
+    {
+        gpstCellularPolicyCtrl->pCmIfData->X_RDK_LinkAvailableStatus = true;
+        CcspTraceInfo(("%s %d - Updated X_RDK_LinkAvailableStatus to true \n", __FUNCTION__, __LINE__));
+    }
+    else
+    {
+        gpstCellularPolicyCtrl->pCmIfData->X_RDK_LinkAvailableStatus = false;
+        CcspTraceInfo(("%s %d - Updated X_RDK_LinkAvailableStatus to false \n", __FUNCTION__, __LINE__));
+    }
+#endif
     return RETURN_OK;
 }
 
@@ -524,6 +561,10 @@ int CellularMgrPacketServiceStatusCBForSM( char *device_name, CellularNetworkIPT
 static CellularPolicySmState_t TransitionDown( void )
 {
     CcspTraceInfo(("%s %d - State changed to CELLULAR_STATE_DOWN \n", __FUNCTION__, __LINE__));
+#ifdef HYBRID_SUPPORT
+    // Reset the DML
+    DmlCellularResetDefaults();
+#endif
     CellularMgrSMSetCurrentState(CELLULAR_STATE_DOWN);
 
     gpstCellularPolicyCtrl->enDeviceSlotSelectionStatus        = DEVICE_SLOT_STATUS_NOT_READY;
@@ -536,7 +577,10 @@ static CellularPolicySmState_t TransitionDown( void )
     {
         CcspTraceInfo(("%s %d: Failed to set PhyStatus in Interface table\n", __FUNCTION__, __LINE__));
     }
-
+#ifdef HYBRID_SUPPORT
+    gpstCellularPolicyCtrl->pCmIfData->X_RDK_LinkAvailableStatus = false;
+    CcspTraceError(("%s %d - Updated X_RDK_LinkAvailableStatus to false \n", __FUNCTION__, __LINE__));
+#endif
     //LinkStatus should be down
     CcspTraceInfo(("%s - Updating link status to Down for this '%s' interface \n", __FUNCTION__, gpstCellularPolicyCtrl->acWANIfName));
     if ( CellularMgrUpdateLinkStatus (gpstCellularPolicyCtrl->acWANIfName, DOWN_STR) != RETURN_OK)
@@ -557,7 +601,10 @@ static CellularPolicySmState_t TransitionDeactivated( void )
     {
         CcspTraceInfo(("%s %d: Failed to set PhyStatus in Interface table\n", __FUNCTION__, __LINE__));
     }
-
+#ifdef HYBRID_SUPPORT
+    gpstCellularPolicyCtrl->pCmIfData->X_RDK_LinkAvailableStatus = false;
+    CcspTraceError(("%s %d - Updated X_RDK_LinkAvailableStatus to false \n", __FUNCTION__, __LINE__));
+#endif
     //LinkStatus should be down
     CcspTraceInfo(("%s - Updating link status to Down for this '%s' interface \n", __FUNCTION__, gpstCellularPolicyCtrl->acWANIfName));
     if ( CellularMgrUpdateLinkStatus (gpstCellularPolicyCtrl->acWANIfName, DOWN_STR) != RETURN_OK)
@@ -577,13 +624,14 @@ static CellularPolicySmState_t TransitionDeactivated( void )
 
 static CellularPolicySmState_t TransitionDeregistered( void )
 {
+#ifndef HYBRID_SUPPORT
     CcspTraceInfo(("%s - Updating Physical Status for '%s' device '%s' interface, Status[%d]\n", __FUNCTION__, gpstCellularPolicyCtrl->acDeviceName, gpstCellularPolicyCtrl->acWANIfName, gpstCellularPolicyCtrl->enDeviceOpenStatus ));
     if ( CellularMgrUpdatePhyStatus (gpstCellularPolicyCtrl->acWANIfName, gpstCellularPolicyCtrl->enDeviceOpenStatus) != RETURN_OK )
     {
         CcspTraceError(("%s - Failed to set Interface Phy status\n", __FUNCTION__));
         return RETURN_ERROR;
     }
-
+#endif
     gpstCellularPolicyCtrl->enDeviceSlotSelectionStatus = DEVICE_SLOT_STATUS_SELECTING;
     gpstCellularPolicyCtrl->enDeviceNASRegisterStatus   = DEVICE_NAS_STATUS_NOT_REGISTERED;
     gpstCellularPolicyCtrl->enRegisteredService         = CELLULAR_MODEM_REGISTERED_SERVICE_NONE;
@@ -632,7 +680,7 @@ static CellularPolicySmState_t TransitionRegistered( void )
 static CellularPolicySmState_t TransitionRegisteredStartNetwork( void )
 {
     CellularNetworkCBStruct stNetworkCB = {0};
-
+#ifndef HYBRID_SUPPORT
     //LinkStatus should be Up
     CcspTraceInfo(("%s - Updating link status to UP for this '%s' interface \n", __FUNCTION__, gpstCellularPolicyCtrl->acWANIfName));
     if ( CellularMgrUpdateLinkStatus (gpstCellularPolicyCtrl->acWANIfName, UP_STR) != RETURN_OK)
@@ -645,9 +693,10 @@ static CellularPolicySmState_t TransitionRegisteredStartNetwork( void )
      * Needs to give some delay before starting network since WanManager needs to settle in Optaining IP address 
      * state to receive lease information since WAN manager won't start DHCP client so that should be provide some delay
      * here to avoid syncrhonization issue between cellular and wan manager states
-     */   
+     
     
-     sleep(3);
+     sleep(3);*/
+#endif
 
     //Request to start Network IPv4
     if( ( CELLULAR_PDP_TYPE_IPV4 == gpstCellularPolicyCtrl->enPDPTypeForSelectedProfile ) || 
@@ -695,6 +744,10 @@ static CellularPolicySmState_t TransitionConnected( void )
 
 static CellularPolicySmState_t TransitionConnectedStopNetwork( void )
 {
+#ifdef HYBRID_SUPPORT
+    gpstCellularPolicyCtrl->pCmIfData->X_RDK_LinkAvailableStatus = false;
+    CcspTraceError(("%s %d - Updated X_RDK_LinkAvailableStatus to false \n", __FUNCTION__, __LINE__));
+#endif
     //LinkStatus should be down
     CcspTraceInfo(("%s - Updating link status to DOWN for this '%s' interface \n", __FUNCTION__, gpstCellularPolicyCtrl->acWANIfName));
     if ( CellularMgrUpdateLinkStatus (gpstCellularPolicyCtrl->acWANIfName, DOWN_STR) != RETURN_OK)
@@ -1016,7 +1069,9 @@ static CellularPolicySmState_t StateRegistered( void )
     }
 
     if( ( DEVICE_PROFILE_STATUS_READY == gpstCellularPolicyCtrl->enDeviceProfileSelectionStatus ) &&
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
         ( gpstCellularPolicyCtrl->pCmIfData->Upstream == TRUE ) &&
+#endif
         ( ( DEVICE_NETWORK_STATUS_CONNECTED != gpstCellularPolicyCtrl->enNetworkIPv4PacketServiceStatus ) &&
           ( DEVICE_NETWORK_STATUS_CONNECTED != gpstCellularPolicyCtrl->enNetworkIPv6PacketServiceStatus ) ) )
     {
@@ -1078,7 +1133,9 @@ static CellularPolicySmState_t StateConnected( void )
     if ( ( FALSE == gpstCellularPolicyCtrl->bRDKEnable ) ||
          ( DEVICE_SLOT_STATUS_NOT_READY       == gpstCellularPolicyCtrl->enDeviceSlotSelectionStatus ) ||
          ( gpstCellularPolicyCtrl->pCmIfData->Enable == FALSE ) ||
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
          ( gpstCellularPolicyCtrl->pCmIfData->Upstream == FALSE ) ||
+#endif
          ( ( CELLULAR_PDP_TYPE_IPV6 == gpstCellularPolicyCtrl->enPDPTypeForSelectedProfile ) &&
            ( DEVICE_NETWORK_STATUS_DISCONNECTED == gpstCellularPolicyCtrl->enNetworkIPv6PacketServiceStatus ) ) || 
          ( ( CELLULAR_PDP_TYPE_IPV4 == gpstCellularPolicyCtrl->enPDPTypeForSelectedProfile ) &&

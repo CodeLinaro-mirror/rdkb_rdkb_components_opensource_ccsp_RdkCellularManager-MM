@@ -104,6 +104,15 @@
 #define CELLULAR_PDP_CONTEXT_UNKNOWN              (-1)
 #define CELLULAR_PACKET_DATA_INVALID_HANDLE       (0xFFFFFFFF)
 
+typedef enum _CELLULAR_RDK_DEVICETYPE
+{
+   RDK_DEVICETYPE_UNKNOWN = 1,
+   RDK_DEVICETYPE_SOCMODEM,
+   RDK_DEVICETYPE_USBMODEM,
+   RDK_DEVICETYPE_USBRNDIS,
+}
+CELLULAR_RDK_DEVICETYPE;
+
 /*
 *  This struct is for cellular object.
 */
@@ -1059,6 +1068,45 @@ int cellular_hal_modem_factory_reset( void );
 */
 int cellular_hal_modem_reset( void );
 
+/* cellular_hal_get_current_access_technology function */
+/**
+* @description - This API get current access technology from modem.
+*
+* @param[out] access_technology - Needs to return access technology that is currently in use.
+*                                              
+* @return The status of the operation
+* @retval RETURN_OK if successful
+* @retval RETURN_ERR if any error is detected
+*
+*/
+int cellular_hal_get_current_access_technology(char *access_technology);
+
+/* cellular_hal_get_supported_access_technologies function */
+/**
+* @description - This API get supported access technology from modem.
+*
+* @param[out] access_technology - Needs to return access technologies supported.
+*                                              
+* @return The status of the operation
+* @retval RETURN_OK if successful
+* @retval RETURN_ERR if any error is detected
+*
+*/
+int cellular_hal_get_supported_access_technologies(char *access_technology);
+
+/* cellular_hal_get_prefered_access_technologies function */
+/**
+* @description - This API get current access technology from modem.
+*
+* @param[out] access_technology - Needs to return access technologies prefered.
+*                                              
+* @return The status of the operation
+* @retval RETURN_OK if successful
+* @retval RETURN_ERR if any error is detected
+*
+*/
+int cellular_hal_get_prefered_access_technologies(char *access_technology);
+
 /* cellular_hal_get_device_information function */
 /**
 * @description - This API get device information from modem 
@@ -1085,6 +1133,31 @@ int cellular_hal_get_device_information(CellularDeviceInfoStruct *devInfo);
 */
 int cellular_hal_get_data_interface(char *data_interface);
 
+/* cellular_hal_get_modem_device_type function */
+/**
+* @description - This API gets the type of the modem detected
+*
+* @return The type of the modem device
+* @retval SOCMODEM for onchip, PCIe modems
+* @retval USBMODEM for USB Dongle modems
+* @retval USBRNDIS for USB RNDIS dongles and Mobile USB tehtered device
+*
+*/
+CELLULAR_RDK_DEVICETYPE cellular_hal_get_modem_device_type();
 
+
+/* cellular_hal_set_modem_device_type function */
+/**
+* @description - This API is used to handle external device events, when a modem is
+* is detected through external event like ODU, this API is used to configure the HAL.
+*
+* @param[in] devType - Modem Type detected
+*
+* @return The status of the operation
+* @retval RETURN_OK if successful
+* @retval RETURN_ERR if any error is detected
+*
+*/
+int cellular_hal_set_modem_device_type(CELLULAR_RDK_DEVICETYPE devType, void *pstModemInfo);
 /** @} */  //END OF GROUP CELLULAR_HAL_APIS
 #endif //_CELLULAR_HAL_H_

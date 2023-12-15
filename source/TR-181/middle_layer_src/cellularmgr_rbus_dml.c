@@ -358,6 +358,28 @@ static rbusError_t Cellular_GetParamStringValue_rbus(rbusHandle_t handle, rbusPr
             rbusProperty_SetString(property, "None");
         }
     }
+#if defined HYBRID_SUPPORT
+    else if(strcmp(context.name, "X_RDK_DeviceType") == 0)
+    {
+        pstDmlCellular->X_RDK_DeviceType = CellularMgr_GetModemDeviceType();
+        if (pstDmlCellular->X_RDK_DeviceType ==  RDK_DEVICETYPE_UNKNOWN)
+        {
+            rbusProperty_SetString(property, "UNKNOWN");
+        }
+        if (pstDmlCellular->X_RDK_DeviceType ==  RDK_DEVICETYPE_SOCMODEM)
+        {
+            rbusProperty_SetString(property, "SOCMODEM");
+        }
+        if (pstDmlCellular->X_RDK_DeviceType ==  RDK_DEVICETYPE_USBMODEM)
+        {
+            rbusProperty_SetString(property, "USBMODEM");
+        }
+        if (pstDmlCellular->X_RDK_DeviceType ==  RDK_DEVICETYPE_USBRNDIS)
+        {
+            rbusProperty_SetString(property, "RNDIS");
+        }
+    }
+#endif
     else if(strcmp(context.name, "X_RDK_Model") == 0)
     {
         CellularMgr_GetDeviceInfo(pstDmlCellular);
@@ -448,6 +470,35 @@ rbusError_t Cellular_SetParamStringValue_rbus(rbusHandle_t handle, rbusProperty_
         CellularMgr_BlobUnpack(val);
         /*context.userData is this objects data and val is the property's new value*/
     }
+#if defined HYBRID_SUPPORT
+    if(strcmp(context.name, "X_RDK_DeviceType") == 0)
+    {
+        const char* val;
+        rbusValueError_t verr = rbusProperty_GetStringEx(property, &val, NULL);
+        if(verr != RBUS_VALUE_ERROR_SUCCESS)
+            return RBUS_ERROR_INVALID_INPUT;
+
+        if (strcmp(val,"UNKNOWN") == 0)
+        {
+            pstDmlCellular->X_RDK_DeviceType = RDK_DEVICETYPE_UNKNOWN;
+        }
+        if (strcmp(val,"SOCMODEM") == 0)
+        {
+            pstDmlCellular->X_RDK_DeviceType = RDK_DEVICETYPE_SOCMODEM;
+        }
+        if (strcmp(val,"USBMODEM") == 0)
+        {
+            pstDmlCellular->X_RDK_DeviceType = RDK_DEVICETYPE_USBMODEM;
+        }
+        if (strcmp(val,"USBRNDIS") == 0)
+        {
+            pstDmlCellular->X_RDK_DeviceType = RDK_DEVICETYPE_USBRNDIS;
+        }
+
+         CellularMgr_SetDeviceType(pstDmlCellular);
+        /*context.userData is this objects data and val is the property's new value*/
+    }
+#endif
     else
     {
         return RBUS_ERROR_INVALID_INPUT;
@@ -649,10 +700,12 @@ static rbusError_t Cellular_Interface_GetParamBoolValue_rbus(rbusHandle_t handle
     {
         rbusProperty_SetBoolean(property, pstInterfaceInfo->Enable);
     }
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
     else if(strcmp(context.name, "Upstream") == 0)
     {
         rbusProperty_SetBoolean(property, pstInterfaceInfo->Upstream);
     }
+#endif
     else if(strcmp(context.name, "X_RDK_PhyConnectedStatus") == 0)
     {
         /* State Registed or Connected then Physical Status should be true or false */
@@ -925,6 +978,7 @@ rbusError_t Cellular_Interface_SetParamBoolValue_rbus(rbusHandle_t handle, rbusP
         }
         /*context.userData is this objects data and val is the property's new value*/
     }
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
     else if(strcmp(context.name, "Upstream") == 0)
     {
         bool val;
@@ -936,6 +990,7 @@ rbusError_t Cellular_Interface_SetParamBoolValue_rbus(rbusHandle_t handle, rbusP
         pstInterfaceInfo->Upstream = val;
         /*context.userData is this objects data and val is the property's new value*/
     }
+#endif
     else
     {
         return RBUS_ERROR_INVALID_INPUT;
@@ -3204,6 +3259,9 @@ rbusError_t registerGeneratedDataElements(rbusHandle_t handle)
         {"Device.Cellular.X_RDK_DataInterface", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_GetParamStringValue_rbus, NULL, NULL, NULL, NULL, NULL}},
         {"Device.Cellular.X_RDK_DataInterfaceLink", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_GetParamStringValue_rbus, NULL, NULL, NULL, NULL, NULL}},
         {"Device.Cellular.CellularConfig", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_GetParamStringValue_rbus, Cellular_SetParamStringValue_rbus, NULL, NULL, NULL, NULL}},
+#if defined HYBRID_SUPPORT
+        {"Device.Cellular.X_RDK_DeviceType", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_GetParamStringValue_rbus, Cellular_SetParamStringValue_rbus, NULL, NULL, NULL, NULL}},
+#endif
         {"Device.Cellular.X_RDK_DeviceManagement.Imei", RBUS_ELEMENT_TYPE_PROPERTY, {DeviceManagement_GetParamStringValue_rbus, NULL, NULL, NULL, NULL, NULL}},
         {"Device.Cellular.X_RDK_DeviceManagement.FactoryReset", RBUS_ELEMENT_TYPE_PROPERTY, {DeviceManagement_GetParamBoolValue_rbus, DeviceManagement_SetParamBoolValue_rbus, NULL, NULL, NULL, NULL}},
 
@@ -3218,7 +3276,9 @@ rbusError_t registerGeneratedDataElements(rbusHandle_t handle)
         {"Device.Cellular.Interface.{i}.Name", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamStringValue_rbus, NULL, NULL, NULL, NULL, NULL}},
         {"Device.Cellular.Interface.{i}.LastChange", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamUlongValue_rbus, NULL, NULL, NULL, NULL, NULL}},
         {"Device.Cellular.Interface.{i}.LowerLayers", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamStringValue_rbus, Cellular_Interface_SetParamStringValue_rbus, NULL, NULL, NULL, NULL}},
+#ifndef WAN_MANAGER_UNIFICATION_ENABLED
         {"Device.Cellular.Interface.{i}.Upstream", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamBoolValue_rbus, Cellular_Interface_SetParamBoolValue_rbus, NULL, NULL, NULL, NULL}},
+#endif
         {"Device.Cellular.Interface.{i}.X_RDK_RegisteredService", RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamStringValue_rbus, NULL, NULL, NULL, NULL, NULL}},
 	    {"Device.Cellular.Interface.{i}.X_RDK_PhyConnectedStatus", RBUS_ELEMENT_TYPE_EVENT | RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamBoolValue_rbus, NULL, NULL, NULL, CellularMgrDmlPublishEventHandler, NULL}},
         {"Device.Cellular.Interface.{i}.X_RDK_LinkAvailableStatus", RBUS_ELEMENT_TYPE_EVENT | RBUS_ELEMENT_TYPE_PROPERTY, {Cellular_Interface_GetParamBoolValue_rbus, NULL, NULL, NULL, CellularMgrDmlPublishEventHandler, NULL}},
