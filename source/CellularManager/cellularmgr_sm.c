@@ -47,6 +47,7 @@
 #define SYSEVENT_IPV6_NAMESERVER    "ipv6_nameserver"
 #define SYSEVENT_IPV4_NAMESERVER    "ipv4_nameserver"
 
+#define DEFAULT_MTU_SIZE            1500
 /**********************************************************************
     GLOBAL or LOCAL DEFINITIONS and STRUCTURE or ENUM DECLARATION
 **********************************************************************/
@@ -362,6 +363,10 @@ int CellularMgrIPReadyCBForSM( CellularIPStruct *pstIPStruct, CellularDeviceIPRe
     if (strlen(pstIPStruct->IPAddress) > 0)
     {
         pIpSource = DML_PARAM_VALUE_IPSOURCE_STATIC;
+        if (pstIPStruct->MTUSize <= 0)
+        {
+            pstIPStruct->MTUSize = DEFAULT_MTU_SIZE;
+        }
     }
     else
     {
