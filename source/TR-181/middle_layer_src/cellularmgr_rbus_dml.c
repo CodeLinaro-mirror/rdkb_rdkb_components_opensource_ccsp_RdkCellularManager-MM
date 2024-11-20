@@ -1077,7 +1077,11 @@ rbusError_t Cellular_Interface_GetParamIntValue_rbus(rbusHandle_t handle, rbusPr
         return RBUS_ERROR_BUS_ERROR;
     }
 
-    CellularMgr_RadioSignalGetSignalInfo( pstServingInfo );
+    memset(pstServingInfo, 0, sizeof(*pstServingInfo));
+    if(CellularMgr_RadioSignalGetSignalInfo( pstServingInfo ) != RETURN_OK)
+    {
+        CcspTraceError(("%s-%d : CellularMgr_RadioSignalGetSignalInfo failed\n", __FUNCTION__, __LINE__));
+    }
 
     if(strcmp(context.name, "RSSI") == 0)
     {

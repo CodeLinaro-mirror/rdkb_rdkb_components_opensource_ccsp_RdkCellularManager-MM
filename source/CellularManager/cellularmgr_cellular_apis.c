@@ -1026,6 +1026,7 @@ CELLULAR_RADIO_ENV_CONDITIONS CellularMgr_GetRadioEnvConditions( void )
 
             if( RETURN_OK == cellular_hal_get_signal_info( &stSignalInfo ) )
             {
+                CcspTraceDebug(("%s - RSRP: %d for enRadioEnvCondition\n", __FUNCTION__, stSignalInfo.RSRP));
                 if( stSignalInfo.RSRP == 0 )
                 {
                     enRadioEnvCondition = RADIO_ENV_CONDITION_UNAVAILABLE;
@@ -1056,6 +1057,7 @@ CELLULAR_RADIO_ENV_CONDITIONS CellularMgr_GetRadioEnvConditions( void )
             }
             else
             {
+                CcspTraceError(("%s : cellular_hal_get_signal_info failed.\n", __FUNCTION__));
                 enRadioEnvCondition = RADIO_ENV_CONDITION_UNAVAILABLE;
             }
         }
@@ -1081,9 +1083,11 @@ int CellularMgr_RadioSignalGetSignalInfo( CELLULAR_INTERFACE_SERVING_INFO *pstSe
         pstServingInfo->Rsrp   = stSignalInfo.RSRP;
         pstServingInfo->Rsrq   = stSignalInfo.RSRQ;
         pstServingInfo->Trx    = stSignalInfo.TXPower;
+
+        return RETURN_OK;
     }
 
-    return RETURN_OK;
+    return RETURN_ERROR;
 }
 
 void* CellularMgr_FactoryResetThread(void* arg)

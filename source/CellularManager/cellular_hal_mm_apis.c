@@ -1215,6 +1215,7 @@ INT cellular_hal_mm_get_signal (CHAR *index, CellularSignalInfoStruct *radioSign
                     radioSignal->RSRP = (int)value;
                 if ((value = mm_signal_get_snr (signal)) != MM_SIGNAL_UNKNOWN)
                     radioSignal->SNR = (int)value;
+                CELLULAR_HAL_DBG_PRINT("%s - RSSI: %d, RSRQ: %d, RSRP: %d, SNR: %d\n", __FUNCTION__, radioSignal->RSSI, radioSignal->RSRQ , radioSignal->RSRP, radioSignal->SNR);
 
                 if( radioSignal->RSSI != 0 )
                     res = RETURN_OK;
